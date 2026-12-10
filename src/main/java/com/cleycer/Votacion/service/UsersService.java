@@ -1,6 +1,8 @@
 package com.cleycer.Votacion.service;
 
 import com.cleycer.Votacion.dto.UserRequestDto;
+import com.cleycer.Votacion.exception.BadRequestException;
+import com.cleycer.Votacion.exception.ResourceNotFoundException;
 import com.cleycer.Votacion.model.Users;
 import com.cleycer.Votacion.repository.ItfUsersRepository;
 import org.springframework.stereotype.Service;
@@ -24,27 +26,27 @@ public class UsersService implements ItfUsersService {
 
     @Override
     public com.cleycer.Votacion.dto.UserResponseDto searchUserDto(Long codUser) {
-        Users user = userRepo.findById(codUser).orElse(null);
+        Users user = userRepo.findById(codUser).orElseThrow(()->new ResourceNotFoundException("User not found: " + codUser));
         return com.cleycer.Votacion.mapper.UserMapper.toDto(user);
     }
 
     @Override
     public Users searchUser(Long codUser) {
-        return userRepo.findById(codUser).orElse(null);
+        return userRepo.findById(codUser).orElseThrow(()->new ResourceNotFoundException("User not found: " + codUser));
     }
 
     @Override
     public Users createUser(Users userData) {
         if (userData==null)
         {
-            return null;
+            throw new BadRequestException("Bad Request body required");//400
         }
 
         //valida si algun dato del objeto es null de ser asi no pasa
         boolean valido = this.validateDataUSer(userData);
         if(valido == false)
         {
-            return null;
+            throw new BadRequestException("Bad Request body: "+userData);//400
         }
 
         //por si depues de guardar el dato se necesita el id para unaventana nueva
@@ -56,12 +58,12 @@ public class UsersService implements ItfUsersService {
         Users userExisting = searchUser(codUsers);
         //valida si el objeto en si es null
         if (userExisting == null) {
-            return null;
+            throw new ResourceNotFoundException("User not foun: "+codUsers);// 404
         }
         //valida si algun dato del objeto es null de ser asi no pasa
         boolean valido = this.validateDataUSer(userData);
         if (valido == false) {
-            return null;
+            throw new BadRequestException("Bad Request body: "+userData);//400
         }
 
         userExisting.setEmail(userData.getEmail());
@@ -73,7 +75,7 @@ public class UsersService implements ItfUsersService {
     @Override
     public com.cleycer.Votacion.dto.UserResponseDto createUser(UserRequestDto userRequestDto) {
         if (userRequestDto == null) {
-            return null;
+            throw new BadRequestException("Bad Request body: "+userRequestDto );//400
         }
 
         Users user = new Users();
@@ -84,7 +86,7 @@ public class UsersService implements ItfUsersService {
 
         boolean valido = this.validateDataUSer(user);
         if (valido == false) {
-            return null;
+            throw new BadRequestException("Bad Request body: "+userRequestDto);//400
         }
 
         Users saved = userRepo.save(user);
@@ -94,11 +96,11 @@ public class UsersService implements ItfUsersService {
     @Override
     public com.cleycer.Votacion.dto.UserResponseDto editUser(Long codUsers, UserRequestDto userRequestDto) {
         if (userRequestDto == null) {
-            return null;
+            throw new BadRequestException("Bad Request body: "+userRequestDto );//400
         }
         Users userExisting = searchUser(codUsers);
         if (userExisting == null) {
-            return null;
+            throw new ResourceNotFoundException("User not found: "+codUsers);
         }
 
         Users user = new Users();
@@ -109,7 +111,7 @@ public class UsersService implements ItfUsersService {
 
         boolean valido = this.validateDataUSer(user);
         if (valido == false) {
-            return null;
+            throw new BadRequestException("Bad Request body: "+userRequestDto );//400
         }
 
         userExisting.setUsername(user.getUsername());
@@ -128,7 +130,7 @@ public class UsersService implements ItfUsersService {
 
         if (userExisting == null)
         {
-        return false;
+            throw new ResourceNotFoundException("User not found: "+codUser);
         }
         userRepo.delete(userExisting);
         return true;

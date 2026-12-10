@@ -1,6 +1,8 @@
 package com.cleycer.Votacion.controller;
 
 import com.cleycer.Votacion.dto.UserRequestDto;
+import com.cleycer.Votacion.exception.BadRequestException;
+import com.cleycer.Votacion.exception.ResourceNotFoundException;
 import com.cleycer.Votacion.model.Users;
 import com.cleycer.Votacion.service.ItfUsersService;
 import jakarta.validation.Valid;
@@ -31,7 +33,7 @@ public class UserRestController {
     public ResponseEntity<?> searchUser(@PathVariable Long codUser) {
         com.cleycer.Votacion.dto.UserResponseDto user = UserService.searchUserDto(codUser);
         if (user == null) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("User not Found");
+            throw new ResourceNotFoundException("User Not Foun: "+ codUser);
         }
         return ResponseEntity.ok(user);
     }
@@ -42,7 +44,7 @@ public class UserRestController {
         com.cleycer.Votacion.dto.UserResponseDto newUser = UserService.createUser(userRequestDto);
 
         if (newUser == null) {
-            return ResponseEntity.badRequest().body("the data no are valid");
+            throw  new BadRequestException("the data to save no are valid");
         }
         return ResponseEntity.status(HttpStatus.CREATED).body(newUser);
     }
@@ -52,7 +54,7 @@ public class UserRestController {
         Users newUser = UserService.createUser(userData);
 
         if (newUser == null) {
-            return ResponseEntity.badRequest().body("the data no are valid");
+            throw  new BadRequestException("the data to save no are valid");
         }
         return ResponseEntity.status(HttpStatus.CREATED).body(newUser);
     }
@@ -62,7 +64,7 @@ public class UserRestController {
     public ResponseEntity<?> editUser(@PathVariable Long codUser, @Valid @RequestBody UserRequestDto userRequestDto) {
         com.cleycer.Votacion.dto.UserResponseDto editUser = UserService.editUser(codUser, userRequestDto);
         if (editUser == null) {
-            return ResponseEntity.badRequest().body("Error to edit User");
+            throw  new BadRequestException("Error to edit User");
         }
         return ResponseEntity.ok(editUser);
     }
@@ -71,7 +73,7 @@ public class UserRestController {
     public ResponseEntity<?> editUserEntity(@PathVariable Long codUser, @RequestBody Users UserEditData) {
         Users editUser = UserService.editUser(codUser, UserEditData);
         if (editUser == null) {
-            return ResponseEntity.badRequest().body("Error to edit User");
+            throw  new BadRequestException("Error to edit User");
         }
         return ResponseEntity.ok(editUser);
     }
@@ -81,7 +83,7 @@ public class UserRestController {
     public ResponseEntity<String> deleteUser (@PathVariable Long codUser){
         boolean delete = UserService.deleteUser(codUser);
         if (delete == false){
-           return ResponseEntity.status(HttpStatus.NOT_FOUND).body("UserId: " + codUser + " not Found");
+           throw new ResourceNotFoundException("UserId: " + codUser + " not Found");
         }
         return ResponseEntity.ok("User Deleted");
     }
