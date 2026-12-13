@@ -3,6 +3,7 @@ package com.cleycer.Votacion.service;
 import com.cleycer.Votacion.dto.VoteRequestDto;
 import com.cleycer.Votacion.exception.BadRequestException;
 import com.cleycer.Votacion.exception.BusinessException;
+import com.cleycer.Votacion.exception.ResourceNotFoundException;
 import com.cleycer.Votacion.model.Candidate;
 import com.cleycer.Votacion.model.Election;
 import com.cleycer.Votacion.model.Users;
@@ -59,19 +60,19 @@ public class VotesService implements ItfVotesService {
 
     @Override
     public com.cleycer.Votacion.dto.VoteResponseDto searchVoteDto(Long codVote) {
-        Votes vote = votesRepo.findById(codVote).orElse(null);
+        Votes vote = votesRepo.findById(codVote).orElseThrow(() -> new ResourceNotFoundException("Vote not found: " + codVote));
         return com.cleycer.Votacion.mapper.VoteMapper.toDto(vote);
     }
 
     @Override
     public Votes searchVote(Long codVote) {
-        return votesRepo.findById(codVote).orElse(null);
+        return votesRepo.findById(codVote).orElseThrow(() -> new ResourceNotFoundException("Vote not found: " + codVote));
     }
 
     @Override
     public Votes createVote(Votes voteData) {
         if (voteData == null) {
-            return null;
+            throw new BadRequestException("Request bodyVote is required");
         }
 
         Users userVoteRef = voteData.getUserVote();
@@ -79,42 +80,35 @@ public class VotesService implements ItfVotesService {
 
         if (userVoteRef == null || userVoteRef.getCodUser() == null || candidateVoteRef == null
                 || candidateVoteRef.getCodCandidate() == null) {
-            return null;
+            throw new BadRequestException("userVoteRef and candidateVoteRef and is required");
         }
 
-        Users verifyUser = usersRepo.findById(userVoteRef.getCodUser()).orElse(null);
-        Candidate verifyCandidate = candidateRepo.findById(candidateVoteRef.getCodCandidate()).orElse(null);
-
-        if (verifyUser == null || verifyCandidate == null) {
-            return null;
-        }
+        Users verifyUser = usersRepo.findById(userVoteRef.getCodUser()).orElseThrow(() -> new ResourceNotFoundException("userVoteRef not found: " + userVoteRef.getCodUser()  ));
+        Candidate verifyCandidate = candidateRepo.findById(candidateVoteRef.getCodCandidate()).orElseThrow(() -> new ResourceNotFoundException("candidateVoteRef not found: " + candidateVoteRef.getCodCandidate()  ));
 
         Long electionFromCandidate = verifyCandidate.getElectionCandidate().getCodElection();
-        if (electionFromCandidate == null || electionFromCandidate == null) {
-            return null;
+        if (electionFromCandidate == null) {
+            throw new BadRequestException("verifyCandidate is required");
         }
 
-        Election verifyElection = electionRepo.findById(electionFromCandidate).orElse(null);
-        if (verifyElection == null) {
-            return null;
-        }
+        Election verifyElection = electionRepo.findById(electionFromCandidate).orElseThrow(() -> new ResourceNotFoundException("electionFromCandidate not found: " + electionFromCandidate  ));
 
         if (votesRepo.existsByUserVote_CodUserAndElectionVote_CodElection(verifyUser.getCodUser(),
                 verifyElection.getCodElection())) {
-            return null;
+            throw new BusinessException("The user has already voted in this election");
         }
 
         String state = verifyElection.getState();
-        if (state != null && ("off".equalsIgnoreCase(state) || "ended".equalsIgnoreCase(state))) {
-            return null;
+        if (("FINALIZE".equalsIgnoreCase(state) || "CANCELLED".equalsIgnoreCase(state))) {
+            throw new BusinessException("The election is not open (state: " + state + ")");
         }
 
         LocalDate now = LocalDate.now();
         if (verifyElection.getStartDate() != null && now.isBefore(verifyElection.getStartDate())) {
-            return null;
+            throw new BusinessException("The election has not started yet");
         }
         if (verifyElection.getEndDate() != null && now.isAfter(verifyElection.getEndDate())) {
-            return null;
+            throw new BusinessException("The election has already ended");
         }
 
         voteData.setUserVote(verifyUser);
@@ -123,7 +117,6 @@ public class VotesService implements ItfVotesService {
         if (voteData.getTimestamp() == null) {
             voteData.setTimestamp(LocalDateTime.now());
         }
-
         return votesRepo.save(voteData);
     }
 
@@ -152,7 +145,7 @@ public class VotesService implements ItfVotesService {
         }
 
         String state = verifyElection.getState();
-        if (state != null && ("FINALIZADA".equalsIgnoreCase(state) || "CANCELADA".equalsIgnoreCase(state))) {
+        if (("FINALIZE".equalsIgnoreCase(state) || "CANCELLED".equalsIgnoreCase(state))) {
             throw new BusinessException("The election is not open (state: " + state + ")");
         }
 
@@ -203,30 +196,9 @@ public class VotesService implements ItfVotesService {
     public boolean deleteVote(Long codVote) {
         Votes voteExisting = searchVote(codVote);
         if (voteExisting == null) {
-            return false;
+            throw new ResourceNotFoundException("User not found: " + codVote);
         }
         votesRepo.delete(voteExisting);
-        return true;
-    }
-
-    public boolean validateDataVote(Votes voteData) {
-        if (voteData == null) {
-            return false;
-        }
-        Users userVoteRef = voteData.getUserVote();
-        Candidate candidateVoteRef = voteData.getCandidateVote();
-        if (userVoteRef == null || userVoteRef.getCodUser() == null || candidateVoteRef == null
-                || candidateVoteRef.getCodCandidate() == null) {
-            return false;
-        }
-        Users verifyUser = usersRepo.findById(userVoteRef.getCodUser()).orElse(null);
-        Candidate verifyCandidate = candidateRepo.findById(candidateVoteRef.getCodCandidate()).orElse(null);
-        if (verifyUser == null || verifyCandidate == null) {
-            return false;
-        }
-        if (verifyCandidate.getElectionCandidate() == null) {
-            return false;
-        }
         return true;
     }
 }
