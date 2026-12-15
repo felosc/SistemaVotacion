@@ -26,56 +26,50 @@ public class UsersService implements ItfUsersService {
 
     @Override
     public com.cleycer.Votacion.dto.UserResponseDto searchUserDto(Long codUser) {
-        Users user = userRepo.findById(codUser).orElseThrow(()->new ResourceNotFoundException("User not found: " + codUser));
+        Users user = userRepo.findById(codUser)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + codUser));
         return com.cleycer.Votacion.mapper.UserMapper.toDto(user);
     }
 
     @Override
     public Users searchUser(Long codUser) {
-        return userRepo.findById(codUser).orElseThrow(()->new ResourceNotFoundException("User not found: " + codUser));
+        // Devuelve null para compatibilidad con UserWebController (Thymeleaf)
+        return userRepo.findById(codUser).orElse(null);
     }
 
     @Override
     public Users createUser(Users userData) {
-        if (userData==null)
-        {
-            throw new BadRequestException("Bad Request body required");//400
+        // Método de entidad: mantiene contrato null para Thymeleaf/WebController
+        if (userData == null) {
+            return null;
         }
-
-        //valida si algun dato del objeto es null de ser asi no pasa
         boolean valido = this.validateDataUSer(userData);
-        if(valido == false)
-        {
-            throw new BadRequestException("Bad Request body: "+userData);//400
+        if (!valido) {
+            return null;
         }
-
-        //por si depues de guardar el dato se necesita el id para unaventana nueva
-        return userRepo.save(userData) ;
+        return userRepo.save(userData);
     }
 
     @Override
     public Users editUser(Long codUsers, Users userData) {
+        // Método de entidad: mantiene contrato null para Thymeleaf/WebController
         Users userExisting = searchUser(codUsers);
-        //valida si el objeto en si es null
         if (userExisting == null) {
-            throw new ResourceNotFoundException("User not foun: "+codUsers);// 404
+            return null;
         }
-        //valida si algun dato del objeto es null de ser asi no pasa
         boolean valido = this.validateDataUSer(userData);
-        if (valido == false) {
-            throw new BadRequestException("Bad Request body: "+userData);//400
+        if (!valido) {
+            return null;
         }
-
         userExisting.setEmail(userData.getEmail());
         userExisting.setUsername(userData.getUsername());
-
         return userRepo.save(userExisting);
     }
 
     @Override
     public com.cleycer.Votacion.dto.UserResponseDto createUser(UserRequestDto userRequestDto) {
         if (userRequestDto == null) {
-            throw new BadRequestException("Bad Request body: "+userRequestDto );//400
+            throw new BadRequestException("Request body is required");
         }
 
         Users user = new Users();
@@ -84,10 +78,7 @@ public class UsersService implements ItfUsersService {
         user.setPassword(userRequestDto.getPassword());
         user.setRol(userRequestDto.getRol());
 
-        boolean valido = this.validateDataUSer(user);
-        if (valido == false) {
-            throw new BadRequestException("Bad Request body: "+userRequestDto);//400
-        }
+        validateDataUserOrThrow(user);
 
         Users saved = userRepo.save(user);
         return com.cleycer.Votacion.mapper.UserMapper.toDto(saved);
@@ -96,12 +87,10 @@ public class UsersService implements ItfUsersService {
     @Override
     public com.cleycer.Votacion.dto.UserResponseDto editUser(Long codUsers, UserRequestDto userRequestDto) {
         if (userRequestDto == null) {
-            throw new BadRequestException("Bad Request body: "+userRequestDto );//400
+            throw new BadRequestException("Request body is required");
         }
-        Users userExisting = searchUser(codUsers);
-        if (userExisting == null) {
-            throw new ResourceNotFoundException("User not found: "+codUsers);
-        }
+        Users userExisting = userRepo.findById(codUsers)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + codUsers));
 
         Users user = new Users();
         user.setUsername(userRequestDto.getUsername());
@@ -109,10 +98,7 @@ public class UsersService implements ItfUsersService {
         user.setPassword(userRequestDto.getPassword());
         user.setRol(userRequestDto.getRol());
 
-        boolean valido = this.validateDataUSer(user);
-        if (valido == false) {
-            throw new BadRequestException("Bad Request body: "+userRequestDto );//400
-        }
+        validateDataUserOrThrow(user);
 
         userExisting.setUsername(user.getUsername());
         userExisting.setEmail(user.getEmail());
@@ -125,38 +111,43 @@ public class UsersService implements ItfUsersService {
 
     @Override
     public boolean deleteUser(Long codUser) {
-
-        Users userExisting = searchUser(codUser);
-
-        if (userExisting == null)
-        {
-            throw new ResourceNotFoundException("User not found: "+codUser);
+        // Mantiene contrato boolean para compatibilidad con UserWebController
+        Users userExisting = userRepo.findById(codUser).orElse(null);
+        if (userExisting == null) {
+            return false;
         }
         userRepo.delete(userExisting);
         return true;
     }
 
-    public boolean validateDataUSer(Users userData)
-    {
-        if (userData.getUsername()==null || userData.getUsername().isBlank())
-        {
+    public boolean validateDataUSer(Users userData) {
+        if (userData.getUsername() == null || userData.getUsername().isBlank()) {
             return false;
         }
-
-        if (userData.getEmail()==null || userData.getEmail().isBlank())
-        {
+        if (userData.getEmail() == null || userData.getEmail().isBlank()) {
             return false;
         }
-
-        if (userData.getPassword()==null || userData.getPassword().isBlank())
-        {
+        if (userData.getPassword() == null || userData.getPassword().isBlank()) {
             return false;
         }
-
-        if (userData.getRol()==null || userData.getRol().isBlank())
-        {
+        if (userData.getRol() == null || userData.getRol().isBlank()) {
             return false;
         }
         return true;
+    }
+
+    private void validateDataUserOrThrow(Users userData) {
+        if (userData.getUsername() == null || userData.getUsername().isBlank()) {
+            throw new BadRequestException("username is required");
+        }
+        if (userData.getEmail() == null || userData.getEmail().isBlank()) {
+            throw new BadRequestException("email is required");
+        }
+        if (userData.getPassword() == null || userData.getPassword().isBlank()) {
+            throw new BadRequestException("password is required");
+        }
+        if (userData.getRol() == null || userData.getRol().isBlank()) {
+            throw new BadRequestException("rol is required");
+        }
     }
 }

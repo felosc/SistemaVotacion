@@ -1,6 +1,7 @@
 package com.cleycer.Votacion.controller;
 
 import com.cleycer.Votacion.dto.UserRequestDto;
+import com.cleycer.Votacion.dto.UserResponseDto;
 import com.cleycer.Votacion.exception.BadRequestException;
 import com.cleycer.Votacion.exception.ResourceNotFoundException;
 import com.cleycer.Votacion.model.Users;
@@ -15,77 +16,65 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/Users")
 public class UserRestController {
-    private final ItfUsersService UserService;
+
+    private final ItfUsersService userService;
 
     public UserRestController(ItfUsersService userService) {
-        UserService = userService;
+        this.userService = userService;
     }
 
     //traer todos los usuarios
     @GetMapping
-    public List<com.cleycer.Votacion.dto.UserResponseDto> getUsesrs() {
-        return UserService.getUsers();
+    public List<UserResponseDto> getUsers() {
+        return userService.getUsers();
     }
 
-    //traer un solo producto
+    //traer un solo usuario (404 si no existe, lo lanza el servicio)
     @GetMapping("/{codUser}")
-    //el "?" indica que la respuesta puede ser el usuario o un null se llama  "opcional"
-    public ResponseEntity<?> searchUser(@PathVariable Long codUser) {
-        com.cleycer.Votacion.dto.UserResponseDto user = UserService.searchUserDto(codUser);
-        if (user == null) {
-            throw new ResourceNotFoundException("User Not Foun: "+ codUser);
-        }
-        return ResponseEntity.ok(user);
+    public ResponseEntity<UserResponseDto> searchUser(@PathVariable Long codUser) {
+        return ResponseEntity.ok(userService.searchUserDto(codUser));
     }
 
-    //crear usuario
+    //crear usuario (400 si los datos no son validos, lo lanza el servicio)
     @PostMapping
-    public ResponseEntity<?> createUser(@Valid @RequestBody UserRequestDto userRequestDto) {
-        com.cleycer.Votacion.dto.UserResponseDto newUser = UserService.createUser(userRequestDto);
-
-        if (newUser == null) {
-            throw  new BadRequestException("the data to save no are valid");
-        }
-        return ResponseEntity.status(HttpStatus.CREATED).body(newUser);
+    public ResponseEntity<UserResponseDto> createUser(@Valid @RequestBody UserRequestDto userRequestDto) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(userService.createUser(userRequestDto));
     }
 
+    //endpoint de compatibilidad que recibe la entidad
     @PostMapping("/entity")
-    public ResponseEntity<?> createUserEntity(@RequestBody Users userData) {
-        Users newUser = UserService.createUser(userData);
-
+    public ResponseEntity<Users> createUserEntity(@RequestBody Users userData) {
+        Users newUser = userService.createUser(userData);
         if (newUser == null) {
-            throw  new BadRequestException("the data to save no are valid");
+            throw new BadRequestException("the data to save are not valid");
         }
         return ResponseEntity.status(HttpStatus.CREATED).body(newUser);
     }
 
     //editar usuario
     @PutMapping("/{codUser}")
-    public ResponseEntity<?> editUser(@PathVariable Long codUser, @Valid @RequestBody UserRequestDto userRequestDto) {
-        com.cleycer.Votacion.dto.UserResponseDto editUser = UserService.editUser(codUser, userRequestDto);
-        if (editUser == null) {
-            throw  new BadRequestException("Error to edit User");
-        }
-        return ResponseEntity.ok(editUser);
+    public ResponseEntity<UserResponseDto> editUser(@PathVariable Long codUser,
+            @Valid @RequestBody UserRequestDto userRequestDto) {
+        return ResponseEntity.ok(userService.editUser(codUser, userRequestDto));
     }
 
     @PutMapping("/{codUser}/entity")
-    public ResponseEntity<?> editUserEntity(@PathVariable Long codUser, @RequestBody Users UserEditData) {
-        Users editUser = UserService.editUser(codUser, UserEditData);
+    public ResponseEntity<Users> editUserEntity(@PathVariable Long codUser,
+            @RequestBody Users userEditData) {
+        Users editUser = userService.editUser(codUser, userEditData);
         if (editUser == null) {
-            throw  new BadRequestException("Error to edit User");
+            throw new BadRequestException("Error to edit User");
         }
         return ResponseEntity.ok(editUser);
     }
 
-    //borrar usuario "mala practica"
+    //borrar usuario
     @DeleteMapping("/{codUser}")
-    public ResponseEntity<String> deleteUser (@PathVariable Long codUser){
-        boolean delete = UserService.deleteUser(codUser);
-        if (delete == false){
-           throw new ResourceNotFoundException("UserId: " + codUser + " not Found");
+    public ResponseEntity<String> deleteUser(@PathVariable Long codUser) {
+        boolean deleted = userService.deleteUser(codUser);
+        if (!deleted) {
+            throw new ResourceNotFoundException("User not found: " + codUser);
         }
         return ResponseEntity.ok("User Deleted");
     }
-
 }

@@ -1,6 +1,8 @@
 package com.cleycer.Votacion.controller;
 
 import com.cleycer.Votacion.dto.CandidateRequestDto;
+import com.cleycer.Votacion.dto.CandidateResponseDto;
+import com.cleycer.Votacion.exception.BadRequestException;
 import com.cleycer.Votacion.model.Candidate;
 import com.cleycer.Votacion.service.ItfCandidateService;
 import jakarta.validation.Valid;
@@ -14,72 +16,57 @@ import java.util.List;
 @RequestMapping("/api/Candidate")
 public class CandidateRestController {
 
-    private final ItfCandidateService CandidateService;
+    private final ItfCandidateService candidateService;
 
     public CandidateRestController(ItfCandidateService candidateService) {
-        CandidateService = candidateService;
+        this.candidateService = candidateService;
     }
 
     @GetMapping
-    public List<com.cleycer.Votacion.dto.CandidateResponseDto> getCandidates() {
-        return CandidateService.getCandidates();
+    public List<CandidateResponseDto> getCandidates() {
+        return candidateService.getCandidates();
     }
 
     @GetMapping("/{codCandidate}")
-    public ResponseEntity<?> searchCandidate(@PathVariable Long codCandidate) {
-        com.cleycer.Votacion.dto.CandidateResponseDto candidate = CandidateService.searchCandidateDto(codCandidate);
-        if (candidate == null) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Candidate not Found");
-        }
-        return ResponseEntity.ok(candidate);
+    public ResponseEntity<CandidateResponseDto> searchCandidate(@PathVariable Long codCandidate) {
+        return ResponseEntity.ok(candidateService.searchCandidateDto(codCandidate));
     }
 
     @PostMapping
-    public ResponseEntity<?> createCandidate(@Valid @RequestBody CandidateRequestDto candidateRequestDto) {
-        com.cleycer.Votacion.dto.CandidateResponseDto newCandidate = CandidateService.createCandidate(candidateRequestDto);
-        if (newCandidate == null) {
-            return ResponseEntity.badRequest().body("Error Creating new Candidate, verify the data send data");
-        }
-        return ResponseEntity.status(HttpStatus.CREATED).body(newCandidate);
+    public ResponseEntity<CandidateResponseDto> createCandidate(
+            @Valid @RequestBody CandidateRequestDto candidateRequestDto) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(candidateService.createCandidate(candidateRequestDto));
     }
 
     @PostMapping("/entity")
-    public ResponseEntity<?> createCandidateEntity(@RequestBody Candidate candidateData) {
-        Candidate newCandidate = CandidateService.createCandidate(candidateData);
+    public ResponseEntity<Candidate> createCandidateEntity(@RequestBody Candidate candidateData) {
+        Candidate newCandidate = candidateService.createCandidate(candidateData);
         if (newCandidate == null) {
-            return ResponseEntity.badRequest().body("Error Creating new Candidate, verify the data send data");
+            throw new BadRequestException("Error creating new Candidate, verify the data sent");
         }
         return ResponseEntity.status(HttpStatus.CREATED).body(newCandidate);
     }
 
     @PutMapping("/{codCandidate}")
-    public ResponseEntity<?> editCandidate(@PathVariable Long codCandidate,
+    public ResponseEntity<CandidateResponseDto> editCandidate(@PathVariable Long codCandidate,
             @Valid @RequestBody CandidateRequestDto candidateRequestDto) {
-        com.cleycer.Votacion.dto.CandidateResponseDto editCandidate = CandidateService.editCandidate(codCandidate,
-                candidateRequestDto);
-        if (editCandidate == null) {
-            return ResponseEntity.badRequest().body("Error editing this Candidate, verify the data send data");
-        }
-        return ResponseEntity.ok(editCandidate);
+        return ResponseEntity.ok(candidateService.editCandidate(codCandidate, candidateRequestDto));
     }
 
     @PutMapping("/{codCandidate}/entity")
-    public ResponseEntity<?> editCandidateEntity(@PathVariable Long codCandidate,
+    public ResponseEntity<Candidate> editCandidateEntity(@PathVariable Long codCandidate,
             @RequestBody Candidate candidateEditData) {
-        Candidate editCandidate = CandidateService.editCandidate(codCandidate, candidateEditData);
+        Candidate editCandidate = candidateService.editCandidate(codCandidate, candidateEditData);
         if (editCandidate == null) {
-            return ResponseEntity.badRequest().body("Error editing this Candidate, verify the data send data");
+            throw new BadRequestException("Error editing this Candidate, verify the data sent");
         }
         return ResponseEntity.ok(editCandidate);
     }
 
     @DeleteMapping("/{codCandidate}")
-    public ResponseEntity<String> deleteElection(@PathVariable Long codCandidate) {
-        boolean delete = CandidateService.deleteCandidate(codCandidate);
-        if (delete == false) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Candidate " + codCandidate + " Not Found");
-        }
+    public ResponseEntity<String> deleteCandidate(@PathVariable Long codCandidate) {
+        candidateService.deleteCandidate(codCandidate);
         return ResponseEntity.ok("Candidate Deleted");
     }
-
 }

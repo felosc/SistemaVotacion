@@ -1,9 +1,12 @@
 package com.cleycer.Votacion.service;
 
 import com.cleycer.Votacion.dto.ElectionRequestDto;
+import com.cleycer.Votacion.exception.BadRequestException;
+import com.cleycer.Votacion.exception.ResourceNotFoundException;
 import com.cleycer.Votacion.model.Election;
 import com.cleycer.Votacion.model.Users;
 import com.cleycer.Votacion.repository.ItfElectionRepository;
+import com.cleycer.Votacion.repository.ItfUsersRepository;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -11,63 +14,66 @@ import java.util.List;
 @Service
 public class ElectionService implements ItfElectionService {
 
-    private final ItfElectionRepository ElectionRepo;
-    private final ItfUsersService userRepo;
+    private final ItfElectionRepository electionRepo;
+    private final ItfUsersRepository usersRepo;
 
-    public ElectionService(ItfElectionRepository electionRepo, ItfUsersService userRepo) {
-        ElectionRepo = electionRepo;
-        this.userRepo = userRepo;
+    public ElectionService(ItfElectionRepository electionRepo, ItfUsersRepository usersRepo) {
+        this.electionRepo = electionRepo;
+        this.usersRepo = usersRepo;
     }
 
     @Override
     public List<com.cleycer.Votacion.dto.ElectionResponseDto> getElections() {
-        return ElectionRepo.findAll().stream().map(com.cleycer.Votacion.mapper.ElectionMapper::toDto)
+        return electionRepo.findAll().stream().map(com.cleycer.Votacion.mapper.ElectionMapper::toDto)
                 .collect(java.util.stream.Collectors.toList());
     }
 
     @Override
     public com.cleycer.Votacion.dto.ElectionResponseDto searchElectionDto(Long codElection) {
-        Election election = ElectionRepo.findById(codElection).orElse(null);
+        Election election = electionRepo.findById(codElection)
+                .orElseThrow(() -> new ResourceNotFoundException("Election not found: " + codElection));
         return com.cleycer.Votacion.mapper.ElectionMapper.toDto(election);
     }
 
     @Override
     public Election searchElection(Long codElection) {
-        return ElectionRepo.findById(codElection).orElse(null);
+        // Método de entidad: mantiene contrato null (no usado por WebController, pero conservador)
+        return electionRepo.findById(codElection).orElse(null);
     }
 
     @Override
-    public Election createElection(Election ElectionData) {
-
-        Long codUserCreate = ElectionData.getUserCreate();
+    public Election createElection(Election electionData) {
+        // Método de entidad: mantiene contrato null
+        if (electionData == null) {
+            return null;
+        }
+        Long codUserCreate = electionData.getUserCreate();
         if (codUserCreate == null) {
             return null;
         }
-        Users userCreateElection = userRepo.searchUser(codUserCreate);
+        Users userCreateElection = usersRepo.findById(codUserCreate).orElse(null);
         if (userCreateElection == null) {
             return null;
         }
-        ElectionData.setUserCreate(userCreateElection);
-        boolean valido = this.validateDataElection(ElectionData);
-        if (valido == false) {
+        electionData.setUserCreate(userCreateElection);
+        boolean valido = this.validateDataElection(electionData);
+        if (!valido) {
             return null;
         }
-        return ElectionRepo.save(ElectionData);
-
+        return electionRepo.save(electionData);
     }
 
     @Override
     public com.cleycer.Votacion.dto.ElectionResponseDto createElection(ElectionRequestDto electionRequestDto) {
         if (electionRequestDto == null) {
-            return null;
+            throw new BadRequestException("Request body is required");
         }
         if (electionRequestDto.getUserCreate() == null) {
-            return null;
+            throw new BadRequestException("userCreate is required");
         }
-        Users userCreateElection = userRepo.searchUser(electionRequestDto.getUserCreate());
-        if (userCreateElection == null) {
-            return null;
-        }
+        Users userCreateElection = usersRepo.findById(electionRequestDto.getUserCreate())
+                .orElseThrow(() -> new BadRequestException(
+                        "userCreate does not exist: " + electionRequestDto.getUserCreate()));
 
         Election election = new Election();
         election.setTitle(electionRequestDto.getTitle());
@@ -77,51 +83,46 @@ public class ElectionService implements ItfElectionService {
         election.setState(electionRequestDto.getState());
         election.setUserCreate(userCreateElection);
 
-        boolean valido = this.validateDataElection(election);
-        if (valido == false) {
-            return null;
-        }
-        Election saved = ElectionRepo.save(election);
+        validateDataElectionOrThrow(election);
+
+        Election saved = electionRepo.save(election);
         return com.cleycer.Votacion.mapper.ElectionMapper.toDto(saved);
     }
 
     @Override
-    public Election editElection(Long codElection, Election ElectionData) {
-        Election ElectionExisting = searchElection(codElection);
-        if (ElectionExisting == null) {
+    public Election editElection(Long codElection, Election electionData) {
+        // Método de entidad: mantiene contrato null
+        Election electionExisting = searchElection(codElection);
+        if (electionExisting == null) {
             return null;
         }
-
-        boolean valido = this.validateDataElection(ElectionData);
-        if (valido == false) {
+        boolean valido = this.validateDataElection(electionData);
+        if (!valido) {
             return null;
         }
-        ElectionExisting.setTitle(ElectionData.getTitle());
-        ElectionExisting.setDescription(ElectionData.getDescription());
-        ElectionExisting.setStartDate(ElectionData.getStartDate());
-        ElectionExisting.setEndDate(ElectionData.getEndDate());
-        ElectionExisting.setState(ElectionData.getState());
-        ElectionExisting.setTimestamp(ElectionData.getTimestamp());
-
-        return ElectionRepo.save(ElectionExisting);
+        electionExisting.setTitle(electionData.getTitle());
+        electionExisting.setDescription(electionData.getDescription());
+        electionExisting.setStartDate(electionData.getStartDate());
+        electionExisting.setEndDate(electionData.getEndDate());
+        electionExisting.setState(electionData.getState());
+        electionExisting.setTimestamp(electionData.getTimestamp());
+        return electionRepo.save(electionExisting);
     }
 
     @Override
-    public com.cleycer.Votacion.dto.ElectionResponseDto editElection(Long codElection, ElectionRequestDto electionRequestDto) {
+    public com.cleycer.Votacion.dto.ElectionResponseDto editElection(Long codElection,
+            ElectionRequestDto electionRequestDto) {
         if (electionRequestDto == null) {
-            return null;
+            throw new BadRequestException("Request body is required");
         }
-        Election ElectionExisting = searchElection(codElection);
-        if (ElectionExisting == null) {
-            return null;
-        }
+        Election electionExisting = electionRepo.findById(codElection)
+                .orElseThrow(() -> new ResourceNotFoundException("Election not found: " + codElection));
         if (electionRequestDto.getUserCreate() == null) {
-            return null;
+            throw new BadRequestException("userCreate is required");
         }
-        Users userCreateElection = userRepo.searchUser(electionRequestDto.getUserCreate());
-        if (userCreateElection == null) {
-            return null;
-        }
+        Users userCreateElection = usersRepo.findById(electionRequestDto.getUserCreate())
+                .orElseThrow(() -> new BadRequestException(
+                        "userCreate does not exist: " + electionRequestDto.getUserCreate()));
 
         Election election = new Election();
         election.setTitle(electionRequestDto.getTitle());
@@ -131,64 +132,75 @@ public class ElectionService implements ItfElectionService {
         election.setState(electionRequestDto.getState());
         election.setUserCreate(userCreateElection);
 
-        boolean valido = this.validateDataElection(election);
-        if (valido == false) {
-            return null;
-        }
+        validateDataElectionOrThrow(election);
 
-        ElectionExisting.setTitle(election.getTitle());
-        ElectionExisting.setDescription(election.getDescription());
-        ElectionExisting.setStartDate(election.getStartDate());
-        ElectionExisting.setEndDate(election.getEndDate());
-        ElectionExisting.setState(election.getState());
-        ElectionExisting.setUserCreate(userCreateElection);
+        electionExisting.setTitle(election.getTitle());
+        electionExisting.setDescription(election.getDescription());
+        electionExisting.setStartDate(election.getStartDate());
+        electionExisting.setEndDate(election.getEndDate());
+        electionExisting.setState(election.getState());
+        electionExisting.setUserCreate(userCreateElection);
 
-        Election saved = ElectionRepo.save(ElectionExisting);
+        Election saved = electionRepo.save(electionExisting);
         return com.cleycer.Votacion.mapper.ElectionMapper.toDto(saved);
     }
 
     @Override
     public boolean deleteElection(Long codElection) {
-        Election ElectionExiting = searchElection(codElection);
-
-        if (ElectionExiting == null) {
-            return false;
-        }
-        ElectionRepo.delete(ElectionExiting);
+        Election electionExisting = electionRepo.findById(codElection)
+                .orElseThrow(() -> new ResourceNotFoundException("Election not found: " + codElection));
+        electionRepo.delete(electionExisting);
         return true;
     }
 
-    public boolean validateDataElection(Election ElecionData) {
-        if (ElecionData.getTitle() == null || ElecionData.getTitle().isBlank()) {
+    public boolean validateDataElection(Election elecionData) {
+        if (elecionData.getTitle() == null || elecionData.getTitle().isBlank()) {
             return false;
         }
-
-        if (ElecionData.getDescription() == null || ElecionData.getDescription().isBlank()) {
+        if (elecionData.getDescription() == null || elecionData.getDescription().isBlank()) {
             return false;
         }
-
-        if (ElecionData.getState() == null || ElecionData.getState().isBlank()) {
+        if (elecionData.getState() == null || elecionData.getState().isBlank()) {
             return false;
         }
-
-        if (ElecionData.getStartDate() == null) {
+        if (elecionData.getStartDate() == null) {
             return false;
         }
-
-        if (ElecionData.getEndDate() == null) {
+        if (elecionData.getEndDate() == null) {
             return false;
         }
-
-        if (ElecionData.getUserCreate() == null) {
+        if (elecionData.getUserCreate() == null) {
             return false;
         }
-
-        if (ElecionData.getStartDate() != null && ElecionData.getEndDate() != null
-                && ElecionData.getEndDate().isBefore(ElecionData.getStartDate())) {
+        if (elecionData.getStartDate() != null && elecionData.getEndDate() != null
+                && elecionData.getEndDate().isBefore(elecionData.getStartDate())) {
             return false;
         }
-
         return true;
     }
 
+    private void validateDataElectionOrThrow(Election electionData) {
+        if (electionData.getTitle() == null || electionData.getTitle().isBlank()) {
+            throw new BadRequestException("title is required");
+        }
+        if (electionData.getDescription() == null || electionData.getDescription().isBlank()) {
+            throw new BadRequestException("description is required");
+        }
+        if (electionData.getState() == null || electionData.getState().isBlank()) {
+            throw new BadRequestException("state is required");
+        }
+        if (electionData.getStartDate() == null) {
+            throw new BadRequestException("startDate is required");
+        }
+        if (electionData.getEndDate() == null) {
+            throw new BadRequestException("endDate is required");
+        }
+        if (electionData.getUserCreate() == null) {
+            throw new BadRequestException("userCreate is required");
+        }
+        if (electionData.getStartDate() != null && electionData.getEndDate() != null
+                && electionData.getEndDate().isBefore(electionData.getStartDate())) {
+            throw new BadRequestException("endDate must not be before startDate");
+        }
+    }
 }

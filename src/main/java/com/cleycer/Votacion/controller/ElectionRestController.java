@@ -1,6 +1,8 @@
 package com.cleycer.Votacion.controller;
 
 import com.cleycer.Votacion.dto.ElectionRequestDto;
+import com.cleycer.Votacion.dto.ElectionResponseDto;
+import com.cleycer.Votacion.exception.BadRequestException;
 import com.cleycer.Votacion.model.Election;
 import com.cleycer.Votacion.service.ItfElectionService;
 import jakarta.validation.Valid;
@@ -13,71 +15,58 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/Election")
 public class ElectionRestController {
-    private final ItfElectionService ElectionService;
+
+    private final ItfElectionService electionService;
 
     public ElectionRestController(ItfElectionService electionService) {
-        ElectionService = electionService;
+        this.electionService = electionService;
     }
 
     @GetMapping
-    public List<com.cleycer.Votacion.dto.ElectionResponseDto> getElections() {
-        return ElectionService.getElections();
+    public List<ElectionResponseDto> getElections() {
+        return electionService.getElections();
     }
 
     @GetMapping("/{codElection}")
-    public ResponseEntity<?> searchElection(@PathVariable Long codElection) {
-        com.cleycer.Votacion.dto.ElectionResponseDto election = ElectionService.searchElectionDto(codElection);
-        if (election == null) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Election not Found");
-        }
-        return ResponseEntity.ok(election);
+    public ResponseEntity<ElectionResponseDto> searchElection(@PathVariable Long codElection) {
+        return ResponseEntity.ok(electionService.searchElectionDto(codElection));
     }
 
     @PostMapping
-    public ResponseEntity<?> createElection(@Valid @RequestBody ElectionRequestDto electionRequestDto) {
-        com.cleycer.Votacion.dto.ElectionResponseDto newElection = ElectionService.createElection(electionRequestDto);
-        if (newElection == null) {
-            return ResponseEntity.badRequest().body("Error Creating new Election, verify the data send data");
-        }
-        return ResponseEntity.status(HttpStatus.CREATED).body(newElection);
+    public ResponseEntity<ElectionResponseDto> createElection(
+            @Valid @RequestBody ElectionRequestDto electionRequestDto) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(electionService.createElection(electionRequestDto));
     }
 
     @PostMapping("/entity")
-    public ResponseEntity<?> createElectionEntity(@RequestBody Election electionData) {
-        Election newElection = ElectionService.createElection(electionData);
+    public ResponseEntity<Election> createElectionEntity(@RequestBody Election electionData) {
+        Election newElection = electionService.createElection(electionData);
         if (newElection == null) {
-            return ResponseEntity.badRequest().body("Error Creating new Election, verify the data send data");
+            throw new BadRequestException("Error creating new Election, verify the data sent");
         }
         return ResponseEntity.status(HttpStatus.CREATED).body(newElection);
     }
 
     @PutMapping("/{codElection}")
-    public ResponseEntity<?> editElection(@PathVariable Long codElection,
+    public ResponseEntity<ElectionResponseDto> editElection(@PathVariable Long codElection,
             @Valid @RequestBody ElectionRequestDto electionRequestDto) {
-        com.cleycer.Votacion.dto.ElectionResponseDto editElection = ElectionService.editElection(codElection,
-                electionRequestDto);
-        if (editElection == null) {
-            return ResponseEntity.badRequest().body("Error Editing this Election");
-        }
-        return ResponseEntity.ok(editElection);
+        return ResponseEntity.ok(electionService.editElection(codElection, electionRequestDto));
     }
 
     @PutMapping("/{codElection}/entity")
-    public ResponseEntity<?> editElectionEntity(@PathVariable Long codElection,
+    public ResponseEntity<Election> editElectionEntity(@PathVariable Long codElection,
             @RequestBody Election electionEditData) {
-        Election editElection = ElectionService.editElection(codElection, electionEditData);
+        Election editElection = electionService.editElection(codElection, electionEditData);
         if (editElection == null) {
-            return ResponseEntity.badRequest().body("Error Editing this Election");
+            throw new BadRequestException("Error editing this Election");
         }
         return ResponseEntity.ok(editElection);
     }
+
     @DeleteMapping("/{codElection}")
-    public ResponseEntity<String> deleteElection(@PathVariable Long codElection){
-        boolean delete = ElectionService.deleteElection(codElection);
-        if (delete==false){
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Election "+codElection+" Not Found");
-        }
+    public ResponseEntity<String> deleteElection(@PathVariable Long codElection) {
+        electionService.deleteElection(codElection);
         return ResponseEntity.ok("Election Deleted");
     }
-
 }

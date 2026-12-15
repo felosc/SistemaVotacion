@@ -60,19 +60,21 @@ public class VotesService implements ItfVotesService {
 
     @Override
     public com.cleycer.Votacion.dto.VoteResponseDto searchVoteDto(Long codVote) {
-        Votes vote = votesRepo.findById(codVote).orElseThrow(() -> new ResourceNotFoundException("Vote not found: " + codVote));
+        Votes vote = votesRepo.findById(codVote)
+                .orElseThrow(() -> new ResourceNotFoundException("Vote not found: " + codVote));
         return com.cleycer.Votacion.mapper.VoteMapper.toDto(vote);
     }
 
     @Override
     public Votes searchVote(Long codVote) {
-        return votesRepo.findById(codVote).orElseThrow(() -> new ResourceNotFoundException("Vote not found: " + codVote));
+        return votesRepo.findById(codVote)
+                .orElseThrow(() -> new ResourceNotFoundException("Vote not found: " + codVote));
     }
 
     @Override
     public Votes createVote(Votes voteData) {
         if (voteData == null) {
-            throw new BadRequestException("Request bodyVote is required");
+            throw new BadRequestException("Request body is required");
         }
 
         Users userVoteRef = voteData.getUserVote();
@@ -80,36 +82,26 @@ public class VotesService implements ItfVotesService {
 
         if (userVoteRef == null || userVoteRef.getCodUser() == null || candidateVoteRef == null
                 || candidateVoteRef.getCodCandidate() == null) {
-            throw new BadRequestException("userVoteRef and candidateVoteRef and is required");
+            throw new BadRequestException("codUser and codCandidate are required");
         }
 
-        Users verifyUser = usersRepo.findById(userVoteRef.getCodUser()).orElseThrow(() -> new ResourceNotFoundException("userVoteRef not found: " + userVoteRef.getCodUser()  ));
-        Candidate verifyCandidate = candidateRepo.findById(candidateVoteRef.getCodCandidate()).orElseThrow(() -> new ResourceNotFoundException("candidateVoteRef not found: " + candidateVoteRef.getCodCandidate()  ));
+        Users verifyUser = usersRepo.findById(userVoteRef.getCodUser())
+                .orElseThrow(() -> new BadRequestException(
+                        "codUser does not exist: " + userVoteRef.getCodUser()));
+        Candidate verifyCandidate = candidateRepo.findById(candidateVoteRef.getCodCandidate())
+                .orElseThrow(() -> new BadRequestException(
+                        "codCandidate does not exist: " + candidateVoteRef.getCodCandidate()));
 
-        Long electionFromCandidate = verifyCandidate.getElectionCandidate().getCodElection();
-        if (electionFromCandidate == null) {
-            throw new BadRequestException("verifyCandidate is required");
+        Election electionFromCandidate = verifyCandidate.getElectionCandidate();
+        if (electionFromCandidate == null || electionFromCandidate.getCodElection() == null) {
+            throw new BadRequestException("The candidate is not linked to an election");
         }
 
-        Election verifyElection = electionRepo.findById(electionFromCandidate).orElseThrow(() -> new ResourceNotFoundException("electionFromCandidate not found: " + electionFromCandidate  ));
+        Election verifyElection = electionRepo.findById(electionFromCandidate.getCodElection())
+                .orElseThrow(() -> new BadRequestException(
+                        "codElection does not exist: " + electionFromCandidate.getCodElection()));
 
-        if (votesRepo.existsByUserVote_CodUserAndElectionVote_CodElection(verifyUser.getCodUser(),
-                verifyElection.getCodElection())) {
-            throw new BusinessException("The user has already voted in this election");
-        }
-
-        String state = verifyElection.getState();
-        if (("FINALIZE".equalsIgnoreCase(state) || "CANCELLED".equalsIgnoreCase(state))) {
-            throw new BusinessException("The election is not open (state: " + state + ")");
-        }
-
-        LocalDate now = LocalDate.now();
-        if (verifyElection.getStartDate() != null && now.isBefore(verifyElection.getStartDate())) {
-            throw new BusinessException("The election has not started yet");
-        }
-        if (verifyElection.getEndDate() != null && now.isAfter(verifyElection.getEndDate())) {
-            throw new BusinessException("The election has already ended");
-        }
+        validateVoteOrThrow(verifyUser, verifyElection);
 
         voteData.setUserVote(verifyUser);
         voteData.setCandidateVote(verifyCandidate);
@@ -129,33 +121,23 @@ public class VotesService implements ItfVotesService {
             throw new BadRequestException("codUser and codCandidate are required");
         }
 
-        Users verifyUser = usersRepo.findById(voteRequestDto.getCodUser()).orElseThrow(() -> new BadRequestException("codUser does not exist: " + voteRequestDto.getCodUser()));
-        Candidate verifyCandidate = candidateRepo.findById(voteRequestDto.getCodCandidate()).orElseThrow(() -> new BadRequestException("CodCandidate does not exist: " + voteRequestDto.getCodCandidate()));
+        Users verifyUser = usersRepo.findById(voteRequestDto.getCodUser())
+                .orElseThrow(() -> new BadRequestException(
+                        "codUser does not exist: " + voteRequestDto.getCodUser()));
+        Candidate verifyCandidate = candidateRepo.findById(voteRequestDto.getCodCandidate())
+                .orElseThrow(() -> new BadRequestException(
+                        "codCandidate does not exist: " + voteRequestDto.getCodCandidate()));
 
         Election electionFromCandidate = verifyCandidate.getElectionCandidate();
         if (electionFromCandidate == null || electionFromCandidate.getCodElection() == null) {
             throw new BadRequestException("The candidate is not linked to an election");
         }
 
-        Election verifyElection = electionRepo.findById(electionFromCandidate.getCodElection()).orElseThrow(() -> new BadRequestException("CodElection does not exist: " + electionFromCandidate.getCodElection()));
+        Election verifyElection = electionRepo.findById(electionFromCandidate.getCodElection())
+                .orElseThrow(() -> new BadRequestException(
+                        "codElection does not exist: " + electionFromCandidate.getCodElection()));
 
-        if (votesRepo.existsByUserVote_CodUserAndElectionVote_CodElection(verifyUser.getCodUser(),
-                verifyElection.getCodElection())) {
-            throw new BusinessException("The user has already voted in this election");
-        }
-
-        String state = verifyElection.getState();
-        if (("FINALIZE".equalsIgnoreCase(state) || "CANCELLED".equalsIgnoreCase(state))) {
-            throw new BusinessException("The election is not open (state: " + state + ")");
-        }
-
-        LocalDate now = LocalDate.now();
-        if (verifyElection.getStartDate() != null && now.isBefore(verifyElection.getStartDate())) {
-            throw new BusinessException("The election has not started yet");
-        }
-        if (verifyElection.getEndDate() != null && now.isAfter(verifyElection.getEndDate())) {
-            throw new BusinessException("The election has already ended");
-        }
+        validateVoteOrThrow(verifyUser, verifyElection);
 
         Votes vote = new Votes();
         vote.setUserVote(verifyUser);
@@ -169,36 +151,47 @@ public class VotesService implements ItfVotesService {
 
     @Override
     public Votes editVote(Long codVote, Votes voteData) {
-        /*
-         * Votes voteExisting = searchVote(codVote);
-         * if (voteExisting == null) {
-         * return null;
-         * }
-         * Long codUserVote = voteData.getUserVote();
-         * Long codCandidateVote = voteData.getCandidateVote();
-         * if (codUserVote == null || codCandidateVote == null) {
-         * return null;
-         * }
-         * Users verifyUser = usersRepo.findById(codUserVote).orElse(null);
-         * Candidate verifyCandidate =
-         * candidateRepo.findById(codCandidateVote).orElse(null);
-         * if (verifyUser == null || verifyCandidate == null) {
-         * return null;
-         * }
-         * voteExisting.setUserVote(verifyUser);
-         * voteExisting.setCandidateVote(verifyCandidate);
-         * return votesRepo.save(voteExisting);
-         */
-        return null; // Placeholder return statement to avoid compilation error
+        // Los votos no son editables por diseño del sistema
+        throw new BusinessException("Votes cannot be edited");
     }
 
     @Override
     public boolean deleteVote(Long codVote) {
-        Votes voteExisting = searchVote(codVote);
-        if (voteExisting == null) {
-            throw new ResourceNotFoundException("User not found: " + codVote);
-        }
+        Votes voteExisting = votesRepo.findById(codVote)
+                .orElseThrow(() -> new ResourceNotFoundException("Vote not found: " + codVote));
         votesRepo.delete(voteExisting);
         return true;
+    }
+
+    /**
+     * Reglas de negocio comunes a los dos createVote (entidad y DTO).
+     */
+    private void validateVoteOrThrow(Users user, Election election) {
+        if (votesRepo.existsByUserVote_CodUserAndElectionVote_CodElection(
+                user.getCodUser(), election.getCodElection())) {
+            throw new BusinessException("The user has already voted in this election");
+        }
+
+        if (isClosedState(election.getState())) {
+            throw new BusinessException("The election is not open (state: " + election.getState() + ")");
+        }
+
+        LocalDate now = LocalDate.now();
+        if (election.getStartDate() != null && now.isBefore(election.getStartDate())) {
+            throw new BusinessException("The election has not started yet");
+        }
+        if (election.getEndDate() != null && now.isAfter(election.getEndDate())) {
+            throw new BusinessException("The election has already ended");
+        }
+    }
+
+    private boolean isClosedState(String state) {
+        if (state == null) {
+            return false;
+        }
+        return "FINALIZE".equalsIgnoreCase(state)
+                || "CANCELLED".equalsIgnoreCase(state)
+                || "FINALIZADA".equalsIgnoreCase(state)
+                || "CANCELADA".equalsIgnoreCase(state);
     }
 }

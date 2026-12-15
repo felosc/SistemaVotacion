@@ -1,6 +1,9 @@
 package com.cleycer.Votacion.controller;
 
 import com.cleycer.Votacion.dto.VoteRequestDto;
+import com.cleycer.Votacion.dto.VoteResponseDto;
+import com.cleycer.Votacion.exception.BadRequestException;
+import com.cleycer.Votacion.exception.BusinessException;
 import com.cleycer.Votacion.model.Votes;
 import com.cleycer.Votacion.service.ItfVotesService;
 import jakarta.validation.Valid;
@@ -21,49 +24,38 @@ public class VoteRestController {
     }
 
     @GetMapping
-    public List<com.cleycer.Votacion.dto.VoteResponseDto> getUVotes() {
+    public List<VoteResponseDto> getVotes() {
         return votesService.getVotes();
     }
 
     @GetMapping("/{codVote}")
-    public ResponseEntity<?> searchVote(@PathVariable Long codVote) {
-        com.cleycer.Votacion.dto.VoteResponseDto vote = votesService.searchVoteDto(codVote);
-        if (vote == null) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Vote not Found");
-        }
-        return ResponseEntity.ok(vote);
+    public ResponseEntity<VoteResponseDto> searchVote(@PathVariable Long codVote) {
+        return ResponseEntity.ok(votesService.searchVoteDto(codVote));
     }
 
     @PostMapping
-    public ResponseEntity<?> createVote(@Valid @RequestBody VoteRequestDto voteRequestDto) {
-        com.cleycer.Votacion.dto.VoteResponseDto newVote = votesService.createVote(voteRequestDto);
-        if (newVote == null) {
-            return ResponseEntity.badRequest().body("Error creating vote. Verify user, candidate, election status, dates or if user already voted in this election");
-        }
-        return ResponseEntity.status(HttpStatus.CREATED).body(newVote);
+    public ResponseEntity<VoteResponseDto> createVote(@Valid @RequestBody VoteRequestDto voteRequestDto) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(votesService.createVote(voteRequestDto));
     }
 
     @PostMapping("/entity")
-    public ResponseEntity<?> createVoteEntity(@RequestBody Votes voteData) {
+    public ResponseEntity<Votes> createVoteEntity(@RequestBody Votes voteData) {
         Votes newVote = votesService.createVote(voteData);
         if (newVote == null) {
-            return ResponseEntity.badRequest().body("Error creating vote. Verify user, candidate, election status, dates or if user already voted in this election");
+            throw new BadRequestException("Error creating vote, verify the data sent");
         }
         return ResponseEntity.status(HttpStatus.CREATED).body(newVote);
     }
 
+    // Los votos no son editables (409)
     @PutMapping("/{codVote}")
-    public ResponseEntity<?> editVote() {
-        return ResponseEntity.badRequest().body("The votes don have option to edit \n");
+    public ResponseEntity<VoteResponseDto> editVote(@PathVariable Long codVote) {
+        throw new BusinessException("Votes cannot be edited");
     }
 
     @DeleteMapping("/{codVote}")
-    public ResponseEntity<?> deleteVote(@PathVariable Long codVote) {
-        boolean deleted = votesService.deleteVote(codVote);
-        if (!deleted) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Vote not Found");
-        }
+    public ResponseEntity<String> deleteVote(@PathVariable Long codVote) {
+        votesService.deleteVote(codVote);
         return ResponseEntity.ok("Vote deleted successfully");
     }
-
 }
