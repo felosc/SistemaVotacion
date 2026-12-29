@@ -1,5 +1,6 @@
 package com.cleycer.Votacion.dto;
 
+import jakarta.persistence.Column;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -10,9 +11,9 @@ public class UserRequestDto {
     private String username;
     @NotBlank(message = "email is required")
     @Email
-    @Size(min=8)
     private String email;
     @NotBlank(message = "password is required")
+    @Size(min=8)
     private String password;
     @NotBlank(message = "rol is required")
     private String rol;

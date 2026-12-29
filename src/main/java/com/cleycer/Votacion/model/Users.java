@@ -1,9 +1,6 @@
 package com.cleycer.Votacion.model;
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.PrePersist;
+import jakarta.persistence.*;
+import jakarta.validation.constraints.Email;
 
 import java.time.LocalDateTime;
 
@@ -13,6 +10,8 @@ public class Users {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long codUser;
     private String username;
+    @Email
+    @Column(unique = true, nullable = false)
     private String email;
     private String password;
     private String rol;

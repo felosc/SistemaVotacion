@@ -5,7 +5,10 @@ import com.cleycer.Votacion.exception.BadRequestException;
 import com.cleycer.Votacion.exception.ResourceNotFoundException;
 import com.cleycer.Votacion.model.Users;
 import com.cleycer.Votacion.repository.ItfUsersRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import com.cleycer.Votacion.config.SecurityBeansConfig;
 
 import java.util.List;
 
@@ -47,6 +50,8 @@ public class UsersService implements ItfUsersService {
         if (!valido) {
             return null;
         }
+        final String passwordHas = passwordEncoder.encode(userData.getPassword());
+        userData.setPassword(passwordHas);
         return userRepo.save(userData);
     }
 
@@ -61,11 +66,18 @@ public class UsersService implements ItfUsersService {
         if (!valido) {
             return null;
         }
+        if (!userData.getPassword().startsWith("$2")){
+        final String passwordHas = passwordEncoder.encode(userData.getPassword());
+            userData.setPassword(passwordHas);
+        }
+        userExisting.setPassword(userData.getPassword());
         userExisting.setEmail(userData.getEmail());
         userExisting.setUsername(userData.getUsername());
         return userRepo.save(userExisting);
     }
 
+    @Autowired
+    private PasswordEncoder passwordEncoder;
     @Override
     public com.cleycer.Votacion.dto.UserResponseDto createUser(UserRequestDto userRequestDto) {
         if (userRequestDto == null) {
@@ -75,11 +87,14 @@ public class UsersService implements ItfUsersService {
         Users user = new Users();
         user.setUsername(userRequestDto.getUsername());
         user.setEmail(userRequestDto.getEmail());
+
         user.setPassword(userRequestDto.getPassword());
         user.setRol(userRequestDto.getRol());
 
         validateDataUserOrThrow(user);
 
+        final String passwordHas = passwordEncoder.encode(userRequestDto.getPassword());
+        user.setPassword(passwordHas);
         Users saved = userRepo.save(user);
         return com.cleycer.Votacion.mapper.UserMapper.toDto(saved);
     }
@@ -92,9 +107,12 @@ public class UsersService implements ItfUsersService {
         Users userExisting = userRepo.findById(codUsers)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found: " + codUsers));
 
+
+
         Users user = new Users();
         user.setUsername(userRequestDto.getUsername());
         user.setEmail(userRequestDto.getEmail());
+
         user.setPassword(userRequestDto.getPassword());
         user.setRol(userRequestDto.getRol());
 
@@ -102,6 +120,10 @@ public class UsersService implements ItfUsersService {
 
         userExisting.setUsername(user.getUsername());
         userExisting.setEmail(user.getEmail());
+        if (!userRequestDto.getPassword().startsWith("$2")){
+            final String passwordHas = passwordEncoder.encode(userRequestDto.getPassword());
+            user.setPassword(passwordHas);
+        }
         userExisting.setPassword(user.getPassword());
         userExisting.setRol(user.getRol());
 
